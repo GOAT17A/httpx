@@ -155,11 +155,22 @@ class FileField:
             # the opposite (it overwrites the headerwith the 3rd tuple element)
             headers["Content-Type"] = content_type
 
+        # Reject text-mode file-like objects
         if isinstance(fileobj, io.StringIO):
             raise TypeError(
                 "Multipart file uploads require 'io.BytesIO', not 'io.StringIO'."
             )
-        if isinstance(fileobj, io.TextIOBase):
+
+        # Unwrap TemporaryFileWrapper (Windows)
+        fileobj_to_check = getattr(fileobj, "file", fileobj)
+
+        if isinstance(fileobj_to_check, io.TextIOBase):
+            raise TypeError(
+                "Multipart file uploads must be opened in binary mode, not text mode."
+            )
+
+        mode = getattr(fileobj_to_check, "mode", None)
+        if isinstance(mode, str) and "b" not in mode:
             raise TypeError(
                 "Multipart file uploads must be opened in binary mode, not text mode."
             )
